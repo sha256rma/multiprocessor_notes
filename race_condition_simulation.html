@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Race Condition Simulator</title>
+    <style>
+        :root {
+            --bg-color: #f4f4f9;
+            --text-color: #333;
+            --accent-blue: #3498db;
+            --accent-red: #e74c3c;
+            --accent-green: #2ecc71;
+            --box-border: #bdc3c7;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1, h2, h3 { color: #2c3e50; }
+
+        .container {
+            max-width: 900px;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .explanation {
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: #eef7fb;
+            border-left: 5px solid var(--accent-blue);
+            border-radius: 4px;
+        }
+
+        /* Simulation Area Styles */
+        .sim-area {
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-start;
+            margin-top: 40px;
+            padding: 20px;
+            background-color: #fdfdfd;
+            border: 2px dashed var(--box-border);
+            border-radius: 8px;
+            position: relative;
+        }
+
+        /* Central Shared Memory Box */
+        .shared-memory {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #2c3e50;
+            color: white;
+            padding: 15px 30px;
+            border-radius: 8px;
+            text-align: center;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+
+        .val-display {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 2em;
+            font-weight: bold;
+            color: var(--accent-green);
+        }
+
+        /* Thread Boxes */
+        .thread-box {
+            width: 40%;
+            background: white;
+            border: 2px solid var(--box-border);
+            border-radius: 8px;
+            padding: 20px;
+            margin-top: 60px; /* Space for shared memory hub */
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            transition: all 0.3s ease;
+        }
+
+        .thread-box.active-A { border-color: var(--accent-blue); box-shadow: 0 0 10px rgba(52, 152, 219, 0.3); }
+        .thread-box.active-B { border-color: var(--accent-red); box-shadow: 0 0 10px rgba(231, 76, 60, 0.3); }
+
+        .local-register {
+            background-color: #eee;
+            padding: 10px;
+            border-radius: 4px;
+            width: 80%;
+            text-align: center;
+            margin-bottom: 15px;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            width: 100%;
+        }
+
+        button {
+            flex: 1;
+            padding: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background-color 0.2s;
+        }
+
+        .btn-read { background-color: #95a5a6; color: white; }
+        .btn-read:hover { background-color: #7f8c8d; }
+        
+        .btn-write-A { background-color: var(--accent-blue); color: white; }
+        .btn-write-A:hover { background-color: #2980b9; }
+        
+        .btn-write-B { background-color: var(--accent-red); color: white; }
+        .btn-write-B:hover { background-color: #c0392b; }
+
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+            opacity: 0.7;
+        }
+
+        /* Log Area */
+        .log-container {
+            margin-top: 30px;
+            background: #222;
+            color: #0f0;
+            font-family: 'Courier New', Courier, monospace;
+            padding: 15px;
+            border-radius: 4px;
+            height: 150px;
+            overflow-y: auto;
+        }
+        .log-entry { margin-bottom: 5px; }
+        .log-highlight { color: yellow; font-weight: bold; }
+
+        .reset-btn {
+            margin-top: 20px;
+            padding: 10px 30px;
+            background-color: #e67e22;
+            color: white;
+            font-size: 1.1em;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>The Concurrency Problem: Race Conditions</h1>
+
+        <div class="explanation">
+            <h3>Context from the Text</h3>
+            <p>To balance workload when finding primes, threads use a <strong>Shared Counter</strong> to get the next number to check. They call a method like <code>getAndIncrement()</code>.</p>
+            <p>The problem is that the code <code>value++</code> is not a single step. The CPU executes it in three separate steps:</p>
+            <ol>
+                <li><strong>READ:</strong> Copy the shared value into the thread's local temporary memory.</li>
+                <li><strong>MODIFY:</strong> Increment the local temporary value by 1.</li>
+                <li><strong>WRITE:</strong> Copy the local value back to the shared memory.</li>
+            </ol>
+            <p>If two threads interleave these steps, they might both "take" the same number. This is a <strong>Race Condition</strong>.</p>
+        </div>
+
+        <h2>Interactive Simulation</h2>
+        <p>Try to break the counter! Manually step through the execution of two threads to recreate the scenario in Figure 1.3.</p>
+        
+        <button class="reset-btn" onclick="resetSimulation()">Reset Simulation</button>
+
+        <div class="sim-area">
+            <div class="shared-memory">
+                <div>SHARED COUNTER (Main Memory)</div>
+                <div class="val-display" id="sharedVal">0</div>
+            </div>
+
+            <div class="thread-box" id="threadABox">
+                <h3>Thread A</h3>
+                <div class="local-register">
+                    Local Temp: <span id="tempA">-</span>
+                </div>
+                <div class="controls">
+                    <button class="btn-read" id="btnReadA" onclick="stepRead('A')">1. READ Shared Value</button>
+                    <button class="btn-write-A" id="btnWriteA" onclick="stepWrite('A')" disabled>2. INCREMENT & WRITE Back</button>
+                </div>
+            </div>
+
+            <div class="thread-box" id="threadBBox">
+                <h3>Thread B</h3>
+                <div class="local-register">
+                    Local Temp: <span id="tempB">-</span>
+                </div>
+                <div class="controls">
+                    <button class="btn-read" id="btnReadB" onclick="stepRead('B')">1. READ Shared Value</button>
+                    <button class="btn-write-B" id="btnWriteB" onclick="stepWrite('B')" disabled>2. INCREMENT & WRITE Back</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="log-container" id="eventLog">
+            <div class="log-entry">> Simulation ready. Try to cause a race condition.</div>
+        </div>
+
+        <div class="explanation" style="margin-top: 20px; background-color: #fff3cd; border-color: #f1c40f;">
+            <h3>How to cause the bug (The "Ah-ha!" moment):</h3>
+            <ol>
+                <li>Click <strong>Thread A: READ</strong>. (Thread A remembers the current value).</li>
+                <li>*Before* Thread A writes back, click <strong>Thread B: READ</strong>. (Now both threads have the *same* stale value locally).</li>
+                <li>Click <strong>Thread A: WRITE Back</strong>.</li>
+                <li>Click <strong>Thread B: WRITE Back</strong>. (Observe how it overwrites A's work instead of incrementing further).</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+        // Simulation State
+        let sharedCounterState = 0;
+        let tempAState = null;
+        let tempBState = null;
+        let logCounter = 1;
+
+        // DOM Elements
+        const sharedValDisplay = document.getElementById('sharedVal');
+        const tempADisplay = document.getElementById('tempA');
+        const tempBDisplay = document.getElementById('tempB');
+        const btnReadA = document.getElementById('btnReadA');
+        const btnWriteA = document.getElementById('btnWriteA');
+        const btnReadB = document.getElementById('btnReadB');
+        const btnWriteB = document.getElementById('btnWriteB');
+        const eventLog = document.getElementById('eventLog');
+        const threadABox = document.getElementById('threadABox');
+        const threadBBox = document.getElementById('threadBBox');
+
+        function updateDisplay() {
+            sharedValDisplay.textContent = sharedCounterState;
+            tempADisplay.textContent = tempAState !== null ? tempAState : '-';
+            tempBDisplay.textContent = tempBState !== null ? tempBState : '-';
+
+            // Manage button states based on whether a thread currently holds a local value
+            btnReadA.disabled = tempAState !== null;
+            btnWriteA.disabled = tempAState === null;
+            btnReadB.disabled = tempBState !== null;
+            btnWriteB.disabled = tempBState === null;
+
+            // Visual Highlighting
+            tempAState !== null ? threadABox.classList.add('active-A') : threadABox.classList.remove('active-A');
+            tempBState !== null ? threadBBox.classList.add('active-B') : threadBBox.classList.remove('active-B');
+        }
+
+        function addLog(message, isImportant = false) {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry' + (isImportant ? ' log-highlight' : '');
+            entry.innerHTML = `[${logCounter++}] ${message}`;
+            eventLog.appendChild(entry);
+            eventLog.scrollTop = eventLog.scrollHeight;
+        }
+
+        // --- Simulation Actions ---
+
+        function stepRead(threadId) {
+            if (threadId === 'A') {
+                tempAState = sharedCounterState;
+                addLog(`Thread A READS shared value: ${tempAState}. It stored it locally.`);
+            } else {
+                tempBState = sharedCounterState;
+                addLog(`Thread B READS shared value: ${tempBState}. It stored it locally.`);
+            }
+            updateDisplay();
+            checkRaceConditionSetup();
+        }
+
+        function stepWrite(threadId) {
+            let newValue;
+            if (threadId === 'A') {
+                newValue = tempAState + 1;
+                addLog(`Thread A increments its local value to ${newValue}...`);
+                sharedCounterState = newValue;
+                addLog(`...and WRITES ${newValue} to Shared Memory.`);
+                tempAState = null; // Clear local temp after write
+            } else {
+                newValue = tempBState + 1;
+                addLog(`Thread B increments its local value to ${newValue}...`);
+                // Check if B is overwriting A's work (the race condition outcome)
+                if(newValue === sharedCounterState) {
+                     addLog(`RACE CONDITION FAIL! Thread B overwrote Shared Memory with the same value Thread A just wrote. A's increment is lost.`, true);
+                } else if (newValue < sharedCounterState) {
+                     addLog(`MAJOR FAIL! Thread B overwrote Shared Memory with an OLDER value.`, true);
+                } else {
+                    addLog(`...and WRITES ${newValue} to Shared Memory.`);
+                }
+                sharedCounterState = newValue;
+                tempBState = null; // Clear local temp after write
+            }
+            updateDisplay();
+        }
+
+        function checkRaceConditionSetup() {
+            // If both have read values, and those values are the same, a race is imminent.
+            if (tempAState !== null && tempBState !== null && tempAState === tempBState) {
+                addLog("⚠️ DANGER: Both threads have read the same value! The next writes will cause a race condition.", true);
+            }
+        }
+
+        function resetSimulation() {
+            sharedCounterState = 0;
+            tempAState = null;
+            tempBState = null;
+            logCounter = 1;
+            eventLog.innerHTML = '<div class="log-entry">> Simulation reset.</div>';
+            updateDisplay();
+        }
+
+        // Initial setup
+        updateDisplay();
+
+    </script>
+</body>
+</html>

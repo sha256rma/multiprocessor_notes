@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Bakery Algorithm Simulation</title>
+    <style>
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        margin: 0;
+        padding: 0;
+        min-height: 100vh;
+      }
+      .container {
+        background: white;
+        margin: 30px auto;
+        border-radius: 12px;
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+        max-width: 700px;
+        padding: 32px 28px 24px 28px;
+      }
+      h2 {
+        color: #2c3e50;
+        margin-bottom: 10px;
+      }
+      p {
+        color: #7f8c8d;
+        margin-bottom: 18px;
+      }
+      .controls {
+        margin-bottom: 18px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      label {
+        font-weight: 500;
+        color: #34495e;
+      }
+      input[type="number"] {
+        width: 70px;
+        padding: 6px;
+        border-radius: 6px;
+        border: 1px solid #bdc3c7;
+        font-size: 1em;
+      }
+      button {
+        background: #3498db;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        padding: 8px 18px;
+        font-size: 1em;
+        cursor: pointer;
+        transition: background 0.2s;
+      }
+      button:hover {
+        background: #2980b9;
+      }
+      .graph {
+        margin-top: 18px;
+        background: #f8fafd;
+        border-radius: 8px;
+        padding: 18px;
+        box-shadow: 0 2px 8px rgba(52,152,219,0.08);
+      }
+      /* Log Area */
+      .log-container {
+        margin-top: 20px;
+        background: #222;
+        color: #0f0;
+        font-family: 'Courier New', Courier, monospace;
+        padding: 15px;
+        border-radius: 4px;
+        height: 200px;
+        overflow-y: auto;
+      }
+      .log-entry {
+        margin-bottom: 5px;
+      }
+      .log-highlight {
+        color: yellow;
+        font-weight: bold;
+      }
+      @media (max-width: 600px) {
+        .container {
+          padding: 12px 6px;
+        }
+      }
+    </style>
+</head>
+<body>
+    <div class="container">
+      <h2>Bakery Algorithm Simulation</h2>
+      <p>
+        The Bakery algorithm provides mutual exclusion using ticket numbers. Threads move through a precedence graph with three nodes: Assign Ticket → Wait for Turn → Enter CS. The graph ensures that any T-to-K subgraph accommodates at most K tokens (threads), as threads progress in ticket order.
+      </p>
+      <div class="controls">
+        <label for="threadCount">Max Threads (n):</label>
+        <input type="number" id="threadCount" min="2" max="10" value="4" />
+        <button onclick="addThread()">Add Thread</button>
+        <button onclick="stepSimulation()">Step Simulation</button>
+        <button onclick="resetSimulation()">Reset</button>
+      </div>
+      <div class="graph">
+        <canvas id="bakeryGraph" width="650" height="200"></canvas>
+        <div id="status" style="margin-top:12px; font-family: 'Courier New', Courier, monospace;"></div>
+      </div>
+      <div class="log-container" id="eventLog">
+        <div class="log-entry">> Bakery simulation ready. Add threads and step to see ticket assignment and entry order.</div>
+      </div>
+    </div>
+    <script>
+      let N = 4;
+      let threads = [];
+      let nextTicket = 1;
+      let logCounter = 1;
+      const eventLog = document.getElementById('eventLog');
+      const colors = ["#e74c3c", "#3498db", "#27ae60", "#f1c40f", "#8e44ad", "#e67e22", "#1abc9c", "#2c3e50"];
+
+      function addLog(message, isImportant = false) {
+        const entry = document.createElement('div');
+        entry.className = 'log-entry' + (isImportant ? ' log-highlight' : '');
+        entry.innerHTML = `[${logCounter++}] ${message}`;
+        eventLog.appendChild(entry);
+        eventLog.scrollTop = eventLog.scrollHeight;
+      }
+
+      function getThreadCount() {
+        N = Math.max(2, Math.min(10, parseInt(document.getElementById("threadCount").value)));
+        return N;
+      }
+
+      function addThread() {
+        if (threads.length >= N) {
+          addLog("Maximum threads reached.", true);
+          return;
+        }
+        const id = threads.length;
+        const ticket = nextTicket++;
+        threads.push({
+          id: id,
+          ticket: ticket,
+          state: 'assigning', // assigning, waiting, entering, done
+          color: colors[id % colors.length]
+        });
+        addLog(`Thread ${id + 1} arrived and got ticket ${ticket}.`);
+        drawGraph();
+      }
+
+      function stepSimulation() {
+        // Move threads through stages in ticket order
+        // First, move from assigning to waiting if possible
+        let assigning = threads.filter(t => t.state === 'assigning');
+        if (assigning.length > 0) {
+          assigning.sort((a, b) => a.ticket - b.ticket);
+          const next = assigning[0];
+          next.state = 'waiting';
+          addLog(`Thread ${next.id + 1} (ticket ${next.ticket}) moved to waiting.`);
+        } else {
+          // Then, move from waiting to entering if it's their turn
+          let waiting = threads.filter(t => t.state === 'waiting');
+          if (waiting.length > 0) {
+            waiting.sort((a, b) => a.ticket - b.ticket);
+            const next = waiting[0];
+            // Check if no one with smaller ticket is still active
+            const active = threads.filter(t => t.state !== 'done' && t.ticket < next.ticket);
+            if (active.length === 0) {
+              next.state = 'entering';
+              addLog(`Thread ${next.id + 1} (ticket ${next.ticket}) entered CS.`);
+            } else {
+              addLog(`Thread ${next.id + 1} is waiting; threads with smaller tickets are still active.`);
+            }
+          } else {
+            // Then, exit from entering
+            let entering = threads.filter(t => t.state === 'entering');
+            if (entering.length > 0) {
+              const t = entering[0];
+              t.state = 'done';
+              addLog(`Thread ${t.id + 1} exited CS.`);
+            } else {
+              addLog("No actions available.", true);
+            }
+          }
+        }
+        drawGraph();
+      }
+
+      function drawGraph() {
+        const canvas = document.getElementById("bakeryGraph");
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // Draw three nodes: Assign Ticket, Wait, Enter CS
+        const nodes = [
+          { id: 0, label: 'Assign\nTicket', x: 150, y: 100 },
+          { id: 1, label: 'Wait for\nTurn', x: 350, y: 100 },
+          { id: 2, label: 'Enter\nCS', x: 550, y: 100 }
+        ];
+        // Draw edges
+        ctx.strokeStyle = "#bdc3c7";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(nodes[0].x, nodes[0].y);
+        ctx.lineTo(nodes[1].x, nodes[1].y);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(nodes[1].x, nodes[1].y);
+        ctx.lineTo(nodes[2].x, nodes[2].y);
+        ctx.stroke();
+        // Draw nodes
+        nodes.forEach(n => {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, 40, 0, 2 * Math.PI);
+          ctx.fillStyle = "#764ba2";
+          ctx.fill();
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 12px Segoe UI";
+          ctx.textAlign = "center";
+          ctx.fillText(n.label, n.x, n.y + 5);
+        });
+        // Draw threads at their positions
+        threads.forEach(t => {
+          let pos;
+          if (t.state === 'assigning') pos = nodes[0];
+          else if (t.state === 'waiting') pos = nodes[1];
+          else if (t.state === 'entering') pos = nodes[2];
+          else return; // done
+          ctx.beginPath();
+          ctx.arc(pos.x, pos.y, 15, 0, 2 * Math.PI);
+          ctx.fillStyle = t.color;
+          ctx.fill();
+          ctx.strokeStyle = "#222";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.fillStyle = "#222";
+          ctx.font = "bold 10px Segoe UI";
+          ctx.fillText("T" + (t.id + 1), pos.x, pos.y - 25);
+          ctx.fillText(t.ticket, pos.x, pos.y - 10);
+        });
+        updateStatus();
+      }
+
+      function updateStatus() {
+        const statusDiv = document.getElementById('status');
+        let html = '<strong>Thread Status:</strong><br>';
+        threads.forEach(t => {
+          html += `Thread ${t.id + 1}: Ticket ${t.ticket}, State: ${t.state}<br>`;
+        });
+        statusDiv.innerHTML = html;
+      }
+
+      function resetSimulation() {
+        N = getThreadCount();
+        threads = [];
+        nextTicket = 1;
+        eventLog.innerHTML = '<div class="log-entry">> Simulation reset. Ready to add threads.</div>';
+        logCounter = 1;
+        drawGraph();
+      }
+
+      document.getElementById("threadCount").addEventListener("change", resetSimulation);
+      // Initial setup
+      resetSimulation();
+    </script>
+</body>
+</html>

@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amdahl's Law - Understanding Parallel Speedup Limits</title>
+    <style>
+        :root {
+            --bg-color: #f4f4f9;
+            --text-color: #333;
+            --accent-blue: #3498db;
+            --accent-red: #e74c3c;
+            --accent-green: #2ecc71;
+            --accent-purple: #9b59b6;
+            --accent-orange: #e67e22;
+            --accent-yellow: #f39c12;
+            --sequential-color: #e74c3c;
+            --parallel-color: #3498db;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1, h2, h3 { color: #2c3e50; }
+
+        .container {
+            max-width: 1200px;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .intro {
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: #eef7fb;
+            border-left: 5px solid var(--accent-blue);
+            border-radius: 4px;
+        }
+
+        .formula-box {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 20px 0;
+            text-align: center;
+            font-family: 'Courier New', monospace;
+        }
+
+        .formula {
+            font-size: 1.5em;
+            margin: 15px 0;
+        }
+
+        .formula-explanation {
+            font-size: 0.9em;
+            color: #ecf0f1;
+            margin-top: 10px;
+        }
+
+        /* Control Panel */
+        .control-panel {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 30px;
+            border-radius: 12px;
+            color: white;
+            margin: 30px 0;
+        }
+
+        .control-group {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            margin: 15px 0;
+            color: var(--text-color);
+        }
+
+        .control-label {
+            font-weight: bold;
+            font-size: 1.1em;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .control-value {
+            color: var(--accent-blue);
+            font-size: 1.2em;
+        }
+
+        .slider-container {
+            margin: 15px 0;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 8px;
+            border-radius: 5px;
+            background: #d3d3d3;
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent-blue);
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent-blue);
+            cursor: pointer;
+        }
+
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85em;
+            color: #7f8c8d;
+            margin-top: 5px;
+        }
+
+        /* Results Display */
+        .results-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .result-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            text-align: center;
+        }
+
+        .result-card.sequential { border-color: var(--sequential-color); }
+        .result-card.parallel { border-color: var(--parallel-color); }
+        .result-card.speedup { border-color: var(--accent-green); }
+        .result-card.efficiency { border-color: var(--accent-purple); }
+
+        .result-label {
+            font-size: 0.9em;
+            color: #7f8c8d;
+            margin-bottom: 10px;
+        }
+
+        .result-value {
+            font-size: 2em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .result-unit {
+            font-size: 0.8em;
+            color: #7f8c8d;
+        }
+
+        /* Visualization Area */
+        .viz-container {
+            margin: 30px 0;
+            padding: 25px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border: 2px solid #dee2e6;
+        }
+
+        .viz-title {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        /* Timeline Visualization */
+        .timeline {
+            margin: 20px 0;
+        }
+
+        .timeline-label {
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .timeline-bar {
+            display: flex;
+            height: 50px;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+            margin-bottom: 10px;
+        }
+
+        .timeline-segment {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            position: relative;
+        }
+
+        .timeline-segment.sequential {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        }
+
+        .timeline-segment.parallel {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+        }
+
+        .segment-label {
+            font-size: 0.9em;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+
+        /* Chart Container */
+        .chart-container {
+            margin: 30px 0;
+            padding: 20px;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .chart-title {
+            font-size: 1.1em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+        }
+
+        /* Kitchen Analogy */
+        .kitchen-analogy {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            padding: 30px;
+            border-radius: 12px;
+            margin: 30px 0;
+            color: white;
+        }
+
+        .analogy-title {
+            font-size: 1.4em;
+            font-weight: bold;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+
+        .workers-display {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin: 20px 0;
+            flex-wrap: wrap;
+        }
+
+        .worker-icon {
+            font-size: 2.5em;
+            animation: bounce 2s infinite;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+
+        .task-breakdown {
+            background: white;
+            color: var(--text-color);
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+        }
+
+        .task-item {
+            padding: 12px;
+            margin: 10px 0;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .task-item.sequential {
+            background: #ffe6e6;
+            border-left: 4px solid var(--sequential-color);
+        }
+
+        .task-item.parallel {
+            background: #e6f2ff;
+            border-left: 4px solid var(--parallel-color);
+        }
+
+        .task-icon {
+            font-size: 1.5em;
+        }
+
+        /* Insights Box */
+        .insight-box {
+            background: #fff3cd;
+            border: 2px solid #f39c12;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .insight-title {
+            font-weight: bold;
+            color: #856404;
+            margin-bottom: 10px;
+            font-size: 1.1em;
+        }
+
+        .highlight {
+            background: rgba(231, 76, 60, 0.2);
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-weight: bold;
+        }
+
+        /* Preset buttons */
+        .presets {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 15px 0;
+        }
+
+        .preset-btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            background: var(--accent-blue);
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .preset-btn:hover {
+            background: #2980b9;
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+        }
+
+        .preset-btn.extreme {
+            background: var(--accent-red);
+        }
+
+        .preset-btn.extreme:hover {
+            background: #c0392b;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>⚡ Amdahl's Law: The Speedup Limit</h1>
+
+        <div class="intro">
+            <h3>Understanding the Parallel Speedup Paradox</h3>
+            <p><strong>Amdahl's Law</strong> is a fundamental principle in parallel computing that reveals a harsh truth: <em>No matter how many processors you add, the sequential portion of your program limits the maximum speedup you can achieve.</em></p>
+            <p>Named after computer architect Gene Amdahl, this law captures the notion that <strong>the extent to which we can speed up any complex job is limited by how much of the job must be executed sequentially.</strong></p>
+        </div>
+
+        <div class="formula-box">
+            <div class="formula">
+                Speedup = 1 / ((1 - P) + P/N)
+            </div>
+            <div class="formula-explanation">
+                <p>Where:</p>
+                <p><strong>P</strong> = Proportion of program that can be parallelized (0 to 1)</p>
+                <p><strong>N</strong> = Number of processors</p>
+                <p><strong>(1 - P)</strong> = Sequential portion (the bottleneck!)</p>
+            </div>
+            <div class="formula-explanation" style="margin-top: 15px; padding-top: 15px; border-top: 1px solid rgba(255,255,255,0.2);">
+                <p><strong>Key Insight:</strong> Maximum Speedup = 1 / (1 - P)</p>
+                <p>Even with infinite processors, you can't exceed this limit!</p>
+            </div>
+        </div>
+
+        <h2>🧪 Interactive Simulation</h2>
+
+        <div class="control-panel">
+            <h3 style="text-align: center; margin-bottom: 20px;">Adjust the Parameters</h3>
+            
+            <div class="control-group">
+                <div class="control-label">
+                    <span>🔄 Parallelizable Portion (P)</span>
+                    <span class="control-value" id="parallelValue">75.0%</span>
+                </div>
+                <div class="slider-container">
+                    <input type="range" id="parallelSlider" min="0" max="100" step="0.1" value="75" oninput="updateSimulation()">
+                    <div class="slider-labels">
+                        <span>0% (All Sequential)</span>
+                        <span>50%</span>
+                        <span>100% (Perfectly Parallel)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>🖥️ Number of Processors (N)</span>
+                    <span class="control-value" id="processorValue">4</span>
+                </div>
+                <div class="slider-container">
+                    <input type="range" id="processorSlider" min="1" max="64" value="4" oninput="updateSimulation()">
+                    <div class="slider-labels">
+                        <span>1</span>
+                        <span>32</span>
+                        <span>64</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="control-group">
+                <div class="control-label">
+                    <span>⏱️ Total Work (Baseline Time)</span>
+                    <span class="control-value" id="totalWorkValue">100 units</span>
+                </div>
+                <div class="slider-container">
+                    <input type="range" id="totalWorkSlider" min="1" max="500" step="1" value="100" oninput="updateSimulation()">
+                    <div class="slider-labels">
+                        <span>1</span>
+                        <span>250</span>
+                        <span>500</span>
+                    </div>
+                </div>
+            </div>
+
+            <div style="background: white; padding: 15px; border-radius: 8px; color: var(--text-color);">
+                <strong>Quick Presets:</strong>
+                <div class="presets">
+                    <button class="preset-btn" onclick="setPreset(95, 8)">Web Server (95% parallel)</button>
+                    <button class="preset-btn" onclick="setPreset(50, 4)">Mixed Workload (50% parallel)</button>
+                    <button class="preset-btn" onclick="setPreset(10, 16)">Sequential Heavy (10% parallel)</button>
+                    <button class="preset-btn extreme" onclick="setPreset(99, 64)">Almost Perfect (99% parallel)</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Results Display -->
+        <div class="results-grid">
+            <div class="result-card sequential">
+                <div class="result-label">Sequential Portion</div>
+                <div class="result-value" id="seqPortion">25.0%</div>
+                <div class="result-unit">of total work</div>
+            </div>
+
+            <div class="result-card parallel">
+                <div class="result-label">Parallel Portion</div>
+                <div class="result-value" id="parPortion">75.0%</div>
+                <div class="result-unit">of total work</div>
+            </div>
+
+            <div class="result-card speedup">
+                <div class="result-label">Actual Speedup</div>
+                <div class="result-value" id="speedupValue">2.29×</div>
+                <div class="result-unit">faster than 1 processor</div>
+            </div>
+
+            <div class="result-card efficiency">
+                <div class="result-label">Efficiency</div>
+                <div class="result-value" id="efficiencyValue">57.1%</div>
+                <div class="result-unit">processor utilization</div>
+            </div>
+        </div>
+
+        <!-- Kitchen Analogy -->
+        <div class="kitchen-analogy">
+            <div class="analogy-title">🍳 The Restaurant Kitchen Analogy</div>
+            
+            <div class="workers-display" id="workersDisplay">
+                <!-- Workers will be added dynamically -->
+            </div>
+
+            <div class="task-breakdown">
+                <h4 style="text-align: center; margin-bottom: 15px;">Tasks Breakdown</h4>
+                
+                <div class="task-item sequential">
+                    <span class="task-icon">🔥</span>
+                    <div>
+                        <strong>Sequential Tasks (Must be done in order):</strong>
+                        <div style="font-size: 0.9em; color: #666; margin-top: 5px;">
+                            Preheat oven, marinate meat, bake cake (can't speed up with more cooks!)
+                        </div>
+                        <div style="margin-top: 5px;">
+                            <strong>Time: <span id="seqTimeDisplay">25</span> units</strong> (can't be reduced)
+                        </div>
+                    </div>
+                </div>
+
+                <div class="task-item parallel">
+                    <span class="task-icon">👥</span>
+                    <div>
+                        <strong>Parallel Tasks (Can divide among cooks):</strong>
+                        <div style="font-size: 0.9em; color: #666; margin-top: 5px;">
+                            Chop vegetables, wash dishes, set tables (divide & conquer!)
+                        </div>
+                        <div style="margin-top: 5px;">
+                            <strong>Time: <span id="parTimeDisplay">75</span> units ÷ <span id="numProcessorsDisplay">4</span> processors = <span id="parTimeResult">18.75</span> units</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Timeline Visualization -->
+        <div class="viz-container">
+            <div class="viz-title">⏱️ Execution Timeline Comparison</div>
+            
+            <div class="timeline">
+                <div class="timeline-label">
+                    <span>Single Processor (Baseline)</span>
+                    <span id="singleTime">100 units</span>
+                </div>
+                <div class="timeline-bar">
+                    <div class="timeline-segment sequential" id="singleSeqBar">
+                        <span class="segment-label">Sequential</span>
+                    </div>
+                    <div class="timeline-segment parallel" id="singleParBar">
+                        <span class="segment-label">Parallel Work</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="timeline">
+                <div class="timeline-label">
+                    <span id="multiLabel">4 Processors</span>
+                    <span id="multiTime">43.75 units</span>
+                </div>
+                <div class="timeline-bar">
+                    <div class="timeline-segment sequential" id="multiSeqBar">
+                        <span class="segment-label">Sequential</span>
+                    </div>
+                    <div class="timeline-segment parallel" id="multiParBar">
+                        <span class="segment-label">Parallel ÷ 4</span>
+                    </div>
+                </div>
+            </div>
+
+            <div style="text-align: center; margin-top: 20px; font-size: 1.2em; font-weight: bold; color: var(--accent-green);">
+                ⚡ Time Saved: <span id="timeSaved">56.25</span> units (<span id="percentSaved">56.25%</span> faster)
+            </div>
+        </div>
+
+        <!-- Speedup Chart -->
+        <div class="chart-container">
+            <div class="chart-title">📈 Speedup vs Number of Processors</div>
+            <canvas id="speedupChart" width="800" height="400"></canvas>
+            <div style="text-align: center; margin-top: 15px; color: #7f8c8d; font-size: 0.9em;">
+                The red line shows the theoretical maximum speedup (Amdahl's limit)
+            </div>
+        </div>
+
+        <!-- Insights -->
+        <div class="insight-box">
+            <div class="insight-title">💡 Key Insights from Your Configuration:</div>
+            <div id="insightText">
+                <!-- Dynamic insights will be added here -->
+            </div>
+        </div>
+
+        <div class="intro" style="background-color: #fef5e7; border-color: #f39c12; margin-top: 30px;">
+            <h3>🎯 The Fundamental Lesson</h3>
+            <p><strong>Why This Matters:</strong> Amdahl's Law teaches us that:</p>
+            <ul>
+                <li>Simply adding more processors has <strong>diminishing returns</strong></li>
+                <li>The <span class="highlight">sequential bottleneck</span> is the real enemy of parallelism</li>
+                <li>Even 1% sequential code limits max speedup to 100× (regardless of processors!)</li>
+                <li>To achieve high speedup, you must <strong>minimize sequential portions</strong> of your algorithm</li>
+            </ul>
+            <p style="margin-top: 15px;"><em>"The moral of the story: Making everything a little bit faster doesn't help much. What matters is making the slowest part faster." - Gene Amdahl</em></p>
+        </div>
+    </div>
+
+    <script>
+        // Simulation state
+        let parallelPercent = 75;
+        let numProcessors = 4;
+        let totalWork = 100;
+        let chart = null;
+
+        // Initialize
+        function updateSimulation() {
+            // Get values
+            parallelPercent = parseFloat(document.getElementById('parallelSlider').value);
+            numProcessors = parseInt(document.getElementById('processorSlider').value);
+            totalWork = parseFloat(document.getElementById('totalWorkSlider').value);
+
+            // Calculate proportions
+            const P = parallelPercent / 100;
+            const sequentialPercent = 100 - parallelPercent;
+            const seqWork = totalWork * (1 - P);
+            const parWork = totalWork * P;
+
+            // Calculate speedup using Amdahl's Law
+            const speedup = 1 / ((1 - P) + (P / numProcessors));
+            const efficiency = (speedup / numProcessors) * 100;
+            const parallelTime = parWork / numProcessors;
+            const totalTimeMulti = seqWork + parallelTime;
+            const timeSaved = totalWork - totalTimeMulti;
+            const percentSaved = (timeSaved / totalWork) * 100;
+            const maxSpeedup = 1 / (1 - P);
+
+            // Update displays
+            document.getElementById('parallelValue').textContent = parallelPercent.toFixed(1) + '%';
+            document.getElementById('processorValue').textContent = numProcessors;
+            document.getElementById('totalWorkValue').textContent = totalWork + ' units';
+
+            document.getElementById('seqPortion').textContent = sequentialPercent.toFixed(1) + '%';
+            document.getElementById('parPortion').textContent = parallelPercent.toFixed(1) + '%';
+            document.getElementById('speedupValue').textContent = speedup.toFixed(2) + '×';
+            document.getElementById('efficiencyValue').textContent = efficiency.toFixed(1) + '%';
+
+            // Kitchen analogy
+            document.getElementById('seqTimeDisplay').textContent = seqWork.toFixed(1);
+            document.getElementById('parTimeDisplay').textContent = parWork.toFixed(1);
+            document.getElementById('numProcessorsDisplay').textContent = numProcessors;
+            document.getElementById('parTimeResult').textContent = parallelTime.toFixed(2);
+
+            // Update workers display
+            updateWorkersDisplay(numProcessors);
+
+            // Timeline
+            document.getElementById('singleTime').textContent = totalWork.toFixed(1) + ' units';
+            document.getElementById('multiLabel').textContent = numProcessors + ' Processors';
+            document.getElementById('multiTime').textContent = totalTimeMulti.toFixed(2) + ' units';
+            document.getElementById('timeSaved').textContent = timeSaved.toFixed(2);
+            document.getElementById('percentSaved').textContent = percentSaved.toFixed(1);
+
+            // Update timeline bars (using percentages for visual representation)
+            const seqPercent = (seqWork / totalWork) * 100;
+            const parPercent = (parWork / totalWork) * 100;
+            
+            document.getElementById('singleSeqBar').style.width = seqPercent + '%';
+            document.getElementById('singleParBar').style.width = parPercent + '%';
+
+            const multiSeqPercent = (seqWork / totalTimeMulti) * 100;
+            const multiParPercent = (parallelTime / totalTimeMulti) * 100;
+            
+            document.getElementById('multiSeqBar').style.width = multiSeqPercent + '%';
+            document.getElementById('multiParBar').style.width = multiParPercent + '%';
+            document.getElementById('multiParBar').querySelector('.segment-label').textContent = 
+                `Parallel ÷ ${numProcessors}`;
+
+            // Update insights
+            updateInsights(P, speedup, efficiency, maxSpeedup, numProcessors);
+
+            // Update chart
+            updateChart(P);
+        }
+
+        function updateWorkersDisplay(n) {
+            const container = document.getElementById('workersDisplay');
+            container.innerHTML = '';
+            const maxDisplay = Math.min(n, 16); // Don't display more than 16 icons
+            for (let i = 0; i < maxDisplay; i++) {
+                const worker = document.createElement('span');
+                worker.className = 'worker-icon';
+                worker.textContent = '👨‍🍳';
+                worker.style.animationDelay = (i * 0.1) + 's';
+                container.appendChild(worker);
+            }
+            if (n > 16) {
+                const more = document.createElement('span');
+                more.style.fontSize = '1.5em';
+                more.style.alignSelf = 'center';
+                more.textContent = `+ ${n - 16} more`;
+                container.appendChild(more);
+            }
+        }
+
+        function updateInsights(P, speedup, efficiency, maxSpeedup, n) {
+            const insightDiv = document.getElementById('insightText');
+            let insights = [];
+
+            if (P >= 0.95) {
+                insights.push(`✨ <strong>Excellent parallelization!</strong> With ${(P*100).toFixed(1)}% parallel code, you're getting great returns from adding processors.`);
+            } else if (P >= 0.7) {
+                insights.push(`👍 <strong>Good parallelization.</strong> With ${(P*100).toFixed(1)}% parallel code, adding processors helps, but watch for diminishing returns.`);
+            } else if (P >= 0.5) {
+                insights.push(`⚠️ <strong>Moderate parallelization.</strong> Only ${(P*100).toFixed(1)}% is parallel. The sequential portion is becoming a significant bottleneck.`);
+            } else {
+                insights.push(`🚫 <strong>Poor parallelization!</strong> Only ${(P*100).toFixed(1)}% is parallel. Adding more processors barely helps due to the large sequential portion.`);
+            }
+
+            insights.push(`📊 <strong>Maximum possible speedup:</strong> ${maxSpeedup.toFixed(2)}× (even with infinite processors, you can't exceed this!)`);
+
+            if (speedup / maxSpeedup > 0.9) {
+                insights.push(`🎯 You're already at ${((speedup/maxSpeedup)*100).toFixed(1)}% of maximum speedup. Adding more processors won't help much!`);
+            } else if (speedup / maxSpeedup > 0.7) {
+                insights.push(`📈 You're at ${((speedup/maxSpeedup)*100).toFixed(1)}% of maximum speedup. Some room for improvement with more processors.`);
+            } else {
+                insights.push(`📈 You're at ${((speedup/maxSpeedup)*100).toFixed(1)}% of maximum speedup. More processors could still help significantly!`);
+            }
+
+            if (efficiency < 50) {
+                insights.push(`⚠️ <strong>Low efficiency (${efficiency.toFixed(1)}%)!</strong> Your processors are underutilized. The sequential bottleneck is keeping them idle.`);
+            }
+
+            if (P === 1.0) {
+                insights.push(`🌟 <strong>Perfect parallel code!</strong> Linear speedup: ${n} processors = ${n}× faster! (This is rarely achievable in practice.)`);
+            }
+
+            insightDiv.innerHTML = insights.map(i => `<p style="margin: 10px 0;">• ${i}</p>`).join('');
+        }
+
+        function updateChart(P) {
+            const canvas = document.getElementById('speedupChart');
+            const ctx = canvas.getContext('2d');
+            
+            // Clear canvas
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            // Chart dimensions
+            const padding = 50;
+            const width = canvas.width - 2 * padding;
+            const height = canvas.height - 2 * padding;
+            
+            // Calculate max speedup for scaling
+            const maxSpeedup = 1 / (1 - P);
+            const maxProcessors = 64;
+            const yMax = Math.min(maxSpeedup * 1.2, 64); // Cap display at 64x
+            
+            // Draw axes
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(padding, padding);
+            ctx.lineTo(padding, padding + height);
+            ctx.lineTo(padding + width, padding + height);
+            ctx.stroke();
+            
+            // Y-axis labels (Speedup)
+            ctx.fillStyle = '#333';
+            ctx.font = '12px Arial';
+            ctx.textAlign = 'right';
+            for (let i = 0; i <= 10; i++) {
+                const y = padding + height - (i / 10) * height;
+                const value = (i / 10) * yMax;
+                ctx.fillText(value.toFixed(1) + '×', padding - 10, y + 4);
+                
+                // Grid lines
+                ctx.strokeStyle = '#ddd';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(padding + width, y);
+                ctx.stroke();
+            }
+            
+            // X-axis labels (Processors)
+            ctx.textAlign = 'center';
+            for (let i = 0; i <= 8; i++) {
+                const x = padding + (i / 8) * width;
+                const value = (i / 8) * maxProcessors;
+                ctx.fillText(Math.round(value), x, padding + height + 20);
+            }
+            
+            // Axis titles
+            ctx.font = 'bold 14px Arial';
+            ctx.fillText('Number of Processors', padding + width / 2, canvas.height - 10);
+            ctx.save();
+            ctx.translate(15, padding + height / 2);
+            ctx.rotate(-Math.PI / 2);
+            ctx.fillText('Speedup', 0, 0);
+            ctx.restore();
+            
+            // Draw ideal speedup line (linear)
+            ctx.strokeStyle = '#ddd';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(padding, padding + height);
+            const idealEndY = Math.max(padding, padding + height - (maxProcessors / yMax) * height);
+            ctx.lineTo(padding + width, idealEndY);
+            ctx.stroke();
+            ctx.setLineDash([]);
+            
+            // Draw Amdahl's Law curve
+            ctx.strokeStyle = '#3498db';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            
+            for (let n = 1; n <= maxProcessors; n++) {
+                const speedup = 1 / ((1 - P) + (P / n));
+                const x = padding + (n / maxProcessors) * width;
+                const y = padding + height - (speedup / yMax) * height;
+                
+                if (n === 1) {
+                    ctx.moveTo(x, y);
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
+            
+            // Draw current point
+            const currentSpeedup = 1 / ((1 - P) + (P / numProcessors));
+            const currentX = padding + (numProcessors / maxProcessors) * width;
+            const currentY = padding + height - (currentSpeedup / yMax) * height;
+            
+            ctx.fillStyle = '#2ecc71';
+            ctx.beginPath();
+            ctx.arc(currentX, currentY, 6, 0, 2 * Math.PI);
+            ctx.fill();
+            ctx.strokeStyle = '#27ae60';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            // Draw max speedup line
+            if (maxSpeedup < yMax) {
+                const maxY = padding + height - (maxSpeedup / yMax) * height;
+                ctx.strokeStyle = '#e74c3c';
+                ctx.lineWidth = 2;
+                ctx.setLineDash([10, 5]);
+                ctx.beginPath();
+                ctx.moveTo(padding, maxY);
+                ctx.lineTo(padding + width, maxY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                
+                // Label
+                ctx.fillStyle = '#e74c3c';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'left';
+                ctx.fillText(`Max: ${maxSpeedup.toFixed(2)}×`, padding + width - 100, maxY - 10);
+            }
+            
+            // Legend
+            ctx.font = '11px Arial';
+            ctx.textAlign = 'left';
+            
+            ctx.fillStyle = '#3498db';
+            ctx.fillText('— Actual Speedup (Amdahl\'s Law)', padding + 10, padding + 20);
+            
+            ctx.fillStyle = '#ddd';
+            ctx.fillText('- - - Ideal (Linear) Speedup', padding + 10, padding + 35);
+        }
+
+        function setPreset(parallel, processors) {
+            document.getElementById('parallelSlider').value = parallel;
+            document.getElementById('processorSlider').value = processors;
+            updateSimulation();
+        }
+
+        // Initialize on load
+        updateSimulation();
+    </script>
+</body>
+</html>
+

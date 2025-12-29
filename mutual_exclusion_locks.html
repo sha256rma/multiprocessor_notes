@@ -1,0 +1,1033 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mutual Exclusion Algorithms: Lock 1, Lock 2, Peterson</title>
+    <style>
+        :root {
+            --bg: #f7f8fb;
+            --text: #000000;
+            --mutual: #e74c3c;
+            --deadlock: #f39c12;
+            --starve: #9b59b6;
+            --good: #27ae60;
+            --card: #ffffff;
+            --border: #dfe6e9;
+            --blue: #3498db;
+            --purple: #8e44ad;
+            --orange: #e67e22;
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background: var(--bg);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+        }
+
+        h1, h2, h3 { margin: 0 0 12px 0; }
+
+        .container {
+            max-width: 1100px;
+            background: var(--card);
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+        }
+
+        .intro {
+            background: #eef7ff;
+            border-left: 6px solid var(--blue);
+            padding: 18px;
+            border-radius: 6px;
+            margin-bottom: 22px;
+        }
+
+        .algo-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 18px;
+            background: #fff;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            margin-top: 6px;
+        }
+
+        .badge-mutual { background: rgba(231,76,60,0.1); color: var(--mutual); }
+        .badge-dead { background: rgba(243,156,18,0.15); color: var(--deadlock); }
+        .badge-starve { background: rgba(155,89,182,0.12); color: var(--starve); }
+        .badge-good { background: rgba(39,174,96,0.12); color: var(--good); }
+
+        .sim-container {
+            background: #f7f7f7;
+            color: #000;
+            border-radius: 12px;
+            padding: 24px;
+            margin: 28px 0;
+        }
+
+        .controls {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin: 12px 0 18px 0;
+        }
+
+        select, button {
+            border: none;
+            border-radius: 6px;
+            padding: 10px 14px;
+            font-weight: 600;
+            font-size: 0.95em;
+            cursor: pointer;
+        }
+
+        select {
+            min-width: 200px;
+            background: #fff;
+            color: var(--text);
+        }
+
+        .btn-primary { background: #2ecc71; color: #fff; }
+        .btn-danger { background: #e74c3c; color: #fff; }
+        .btn-ghost { background: #f0f0f0; color: #000; border: 1px solid #cfcfcf; }
+
+        .state-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 12px;
+        }
+
+        .state-card {
+            background: #fff;
+            color: var(--text);
+            padding: 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .state-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 6px 0;
+            font-family: 'Courier New', monospace;
+        }
+
+        .log {
+            background: #f0f0f0;
+            color: #000;
+            font-family: 'Courier New', monospace;
+            border-radius: 8px;
+            padding: 12px;
+            height: 170px;
+            overflow-y: auto;
+            margin-top: 16px;
+        }
+
+        .log .warn { color: #b36b00; }
+        .log .error { color: #b00020; }
+        .log .ok { color: #1b7a1b; }
+
+        .prop-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 12px;
+            margin-top: 18px;
+        }
+
+        .prop-card {
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 12px;
+            background: #fff;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-weight: 700;
+            margin-top: 6px;
+            font-size: 0.85em;
+        }
+
+        .status-pass { background: rgba(39,174,96,0.15); color: var(--good); }
+        .status-risk { background: rgba(243,156,18,0.2); color: var(--deadlock); }
+        .status-fail { background: rgba(231,76,60,0.2); color: var(--mutual); }
+
+        .proof {
+            background: #fff9e6;
+            border-left: 5px solid #f39c12;
+            padding: 14px;
+            border-radius: 6px;
+            margin-top: 18px;
+        }
+
+        .code-tabs {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .code-tab {
+            background: #ecf0f1;
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 8px 12px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+
+        .code-tab.active {
+            background: var(--blue);
+            color: #fff;
+            border-color: var(--blue);
+        }
+
+        .code-panels {
+            background: #f6f8fa;
+            border-radius: 8px;
+            padding: 10px;
+            color: #000;
+            margin-bottom: 18px;
+        }
+
+        .code-panel {
+            display: none;
+            white-space: pre;
+            font-family: 'Courier New', monospace;
+            margin: 0;
+            padding: 12px;
+            border-radius: 6px;
+            background: #ffffff;
+            border: 1px solid #dcdcdc;
+            overflow-x: auto;
+            color: #000;
+        }
+
+        .code-panel.active { display: block; }
+
+        /* N-thread section */
+        .section {
+            margin-top: 28px;
+            padding-top: 10px;
+            border-top: 2px solid var(--border);
+        }
+
+        .thread-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 10px;
+        }
+
+        .thread-card {
+            background: #fff;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 10px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .small-label {
+            font-size: 0.85em;
+            color: #555;
+        }
+
+        .sub-controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 10px 0 14px 0;
+        }
+
+        input[type="number"] {
+            padding: 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            width: 80px;
+        }
+
+        /* Todo modal */
+        .modal-backdrop {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.35);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 999;
+        }
+        .modal {
+            background: #fff;
+            color: #000;
+            width: 320px;
+            max-width: 90vw;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.25);
+            padding: 16px;
+        }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            font-weight: 700;
+        }
+        .todo-item {
+            padding: 8px 6px;
+            border-bottom: 1px solid #e5e5e5;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+        .todo-item:last-child { border-bottom: none; }
+        .todo-input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+        }
+        .small-btn {
+            padding: 6px 10px;
+            border: 1px solid #cfcfcf;
+            background: #f4f4f4;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .small-btn:hover { background: #e8e8e8; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div style="display:flex; justify-content:flex-end; margin-bottom:10px;">
+        <button class="btn-ghost" onclick="openTodo()">Todo: proofs</button>
+    </div>
+
+    <h1>🔒 Mutual Exclusion Algorithms (Two Threads)</h1>
+    <div class="intro">
+        <p>Three classic two-thread locks illustrate safety vs liveness trade-offs. Use the controls to see which properties hold and where things break.</p>
+    </div>
+
+    <h2>Code (Side-by-Side)</h2>
+    <div class="code-tabs">
+        <button class="code-tab active" data-code="code-lock1" onclick="showCode('code-lock1')">Lock 1 — Flag Only</button>
+        <button class="code-tab" data-code="code-lock2" onclick="showCode('code-lock2')">Lock 2 — Victim Turn</button>
+        <button class="code-tab" data-code="code-peterson" onclick="showCode('code-peterson')">Peterson (flag[2] + turn)</button>
+    </div>
+    <div class="code-panels">
+        <pre id="code-lock1" class="code-panel active"><code>// Thread i, other = 1 - i
+// Flag-based courtesy
+flag[i] = true;
+while (flag[other]) { /* wait */ }
+// critical section
+flag[i] = false;</code></pre>
+
+        <pre id="code-lock2" class="code-panel"><code>// Thread i, other = 1 - i
+// Overly polite turn passing
+victim = i;          // \"you first\"
+while (victim == i) {
+    // wait until other overwrites with their name
+}
+// critical section
+// (no flag) just leaves; victim stays other</code></pre>
+
+        <pre id="code-peterson" class="code-panel"><code>// Thread i, other = 1 - i
+// Two-element Boolean flags + turn
+flag[i] = true;      // I want in
+turn = other;        // but you go first if you also want in
+while (flag[other] && turn == other) {
+    // wait
+}
+// critical section
+flag[i] = false;     // I'm done</code></pre>
+    </div>
+
+    <h2>The Algorithms & Analogies</h2>
+    <div class="algo-grid">
+        <div class="card">
+            <h3>Lock 1 — Flag Only</h3>
+            <p><strong>Analogy:</strong> Each thread raises a flag outside the bathroom door. If you see the other flag up, you wait. If both raise at once, they can politely wait forever (deadlock risk).</p>
+            <div class="badge badge-mutual">Mutual Exclusion ✓</div>
+            <div class="badge badge-dead">Deadlock risk (both flags up)</div>
+            <div class="badge badge-starve">Starvation risk</div>
+        </div>
+        <div class="card">
+            <h3>Lock 2 — Overly Polite Turn (Victim)</h3>
+            <p><strong>Analogy:</strong> A shared whiteboard holds whose turn it is. You wait until the board shows your name, then enter. After leaving, you write the other person’s name. If only one person is around, they can block themselves forever.</p>
+            <div class="badge badge-mutual">Mutual Exclusion ✓</div>
+            <div class="badge badge-dead">Deadlock risk (single thread)</div>
+            <div class="badge badge-starve">Starvation risk (if turn never returns)</div>
+        </div>
+        <div class="card">
+            <h3>Peterson Lock — Flag + Turn</h3>
+            <p><strong>Analogy:</strong> You raise your flag <em>and</em> courteously set the whiteboard to the other’s name: “I want in, but you can go first if you also want in.” This breaks deadlock and starvation while keeping mutual exclusion.</p>
+            <div class="badge badge-mutual">Mutual Exclusion ✓</div>
+            <div class="badge badge-good">Deadlock free</div>
+            <div class="badge badge-good">Starvation free</div>
+        </div>
+    </div>
+
+    <h2>Interactive Simulation</h2>
+    <div class="sim-container">
+        <div class="controls">
+            <select id="algoSelect" onchange="resetSim()">
+                <option value="lock1">Lock 1 — Flag Only</option>
+                <option value="lock2">Lock 2 — Turn (Victim)</option>
+                <option value="peterson" selected>Peterson Lock</option>
+            </select>
+            <button class="btn-ghost" onclick="stepRequest('A')">Thread A: request lock</button>
+            <button class="btn-ghost" onclick="stepUnlock('A')">Thread A: unlock</button>
+            <button class="btn-ghost" onclick="stepRequest('B')">Thread B: request lock</button>
+            <button class="btn-ghost" onclick="stepUnlock('B')">Thread B: unlock</button>
+            <button class="btn-primary" onclick="resetSim()">Reset</button>
+            <button class="btn-danger" onclick="scenarioSimultaneous()">Both request (race)</button>
+            <button class="btn-ghost" onclick="scenarioSingleLock2()">Lock 2 single-thread (failure)</button>
+            <button class="btn-ghost" onclick="scenarioPetersonFair()">Peterson fairness</button>
+        </div>
+
+        <div class="state-grid">
+            <div class="state-card">
+                <h4>Shared State</h4>
+                <div class="state-row"><span>flag[A]</span><span id="flagA">false</span></div>
+                <div class="state-row"><span>flag[B]</span><span id="flagB">false</span></div>
+                <div class="state-row"><span>victim / turn</span><span id="victim">-</span></div>
+                <div class="state-row"><span>critical owner</span><span id="owner">none</span></div>
+            </div>
+            <div class="state-card">
+                <h4>Thread A</h4>
+                <div class="state-row"><span>status</span><span id="statusA">idle</span></div>
+                <div class="state-row"><span>waiting?</span><span id="waitA">false</span></div>
+            </div>
+            <div class="state-card">
+                <h4>Thread B</h4>
+                <div class="state-row"><span>status</span><span id="statusB">idle</span></div>
+                <div class="state-row"><span>waiting?</span><span id="waitB">false</span></div>
+            </div>
+        </div>
+
+        <div class="prop-grid">
+            <div class="prop-card">
+                <strong>Mutual Exclusion</strong><br>
+                <span id="mutualStatus" class="status status-pass">Holding</span>
+                <p id="mutualText">No overlap in critical section.</p>
+            </div>
+            <div class="prop-card">
+                <strong>Deadlock</strong><br>
+                <span id="deadlockStatus" class="status status-pass">No deadlock</span>
+                <p id="deadlockText">System can make progress.</p>
+            </div>
+            <div class="prop-card">
+                <strong>Starvation</strong><br>
+                <span id="starveStatus" class="status status-pass">No starvation</span>
+                <p id="starveText">Waiting threads eventually enter.</p>
+            </div>
+        </div>
+
+        <div class="log" id="logBox">
+            <div>> Simulation ready. Select an algorithm and step the threads.</div>
+        </div>
+    </div>
+
+    <h3>Why Peterson Wins (Proof Sketch)</h3>
+    <div class="proof">
+        <p><strong>Mutual Exclusion (by contradiction):</strong> Assume A and B are both inside. Then both set their flags <em>true</em> and each set <code>victim</code> to the other. For A to pass its while condition, either B’s flag must be false or <code>victim</code> must be A. Symmetrically for B. Both conditions cannot hold simultaneously; contradiction. Therefore only one enters.</p>
+        <p><strong>Deadlock Freedom:</strong> Progress is guaranteed because at least one thread will see <code>victim</code> favor the other and proceed when the other lowers its flag.</p>
+        <p><strong>Starvation Freedom:</strong> A thread that is waiting eventually sees the other lower its flag or lose the victim slot, letting it enter. The combination of desire (flag) and courtesy (victim) prevents indefinite postponement.</p>
+    </div>
+
+    <div class="section">
+        <h2>Scaling to N Threads (N &gt; 2)</h2>
+        <p>Two famous N-thread mutual exclusion algorithms generalize the ideas above.</p>
+
+        <h3>Code (N-thread)</h3>
+        <div class="code-tabs">
+            <button class="code-tab active" data-code="code-filter" onclick="showCodeN('code-filter')">Filter Lock (Peterson generalized)</button>
+            <button class="code-tab" data-code="code-bakery" onclick="showCodeN('code-bakery')">Bakery Lock (ticket take-a-number)</button>
+        </div>
+        <div class="code-panels">
+<pre id="code-filter" class="code-panel active"><code>// Shared for N threads: level[N], victim[N]
+lock(i):
+  for (int L = 1; L &lt; N; L++) {
+     level[i] = L;
+     victim[L] = i;          // let others at this level go first
+     // wait while some k != i is at >= L and victim[L] == i
+     while ( ∃k ≠ i : level[k] >= L && victim[L] == i ) { /* wait */ }
+  }
+// critical section
+unlock(i):
+  level[i] = 0;</code></pre>
+
+<pre id="code-bakery" class="code-panel"><code>// Shared: entering[N], number[N]
+lock(i):
+  entering[i] = true;
+  number[i] = 1 + max(number[0..N-1]);
+  entering[i] = false;
+  for (int k = 0; k &lt; N; k++) {
+     if (k == i) continue;
+     while (entering[k]) { /* wait */ }             // wait for ticket assignment
+     // Wait if k has a smaller ticket, or same ticket but lower id
+     while (number[k] != 0 &&
+           (number[k] < number[i] ||
+           (number[k] == number[i] && k < i))) { /* wait */ }
+  }
+// critical section
+unlock(i):
+  number[i] = 0;</code></pre>
+        </div>
+
+        <h3>Analogy</h3>
+        <div class="algo-grid">
+            <div class="card">
+                <h3>Filter Lock</h3>
+                <p><strong>Analogy:</strong> A building with multiple doors (levels). At each door you politely let others at that door go first (victim). Eventually only one thread makes it through all doors.</p>
+            </div>
+            <div class="card">
+                <h3>Bakery Lock</h3>
+                <p><strong>Analogy:</strong> Take-a-number bakery. Everyone grabs a ticket; smallest ticket enters. Ties are broken by smaller thread id. No one cuts the line, so starvation-free.</p>
+            </div>
+        </div>
+
+        <h3>Interactive N-thread Demo</h3>
+        <div class="sim-container">
+            <div class="controls sub-controls">
+                <select id="algoNSelect" onchange="resetNSim()">
+                    <option value="filter">Filter Lock</option>
+                    <option value="bakery" selected>Bakery Lock</option>
+                </select>
+                <label class="small-label">Threads (3–6):
+                    <input type="number" id="threadCount" min="3" max="6" value="3" onchange="resetNSim()">
+                </label>
+                <select id="threadPicker"></select>
+                <button class="btn-ghost" onclick="nRequest()">Request lock</button>
+                <button class="btn-ghost" onclick="nUnlock()">Unlock</button>
+                <button class="btn-primary" onclick="resetNSim()">Reset N-sim</button>
+                <button class="btn-danger" onclick="nScenarioContention()">All request</button>
+            </div>
+
+            <div class="prop-grid">
+                <div class="prop-card">
+                    <strong>Mutual Exclusion</strong><br>
+                    <span id="mutualN" class="status status-pass">Holding</span>
+                    <p id="mutualNText">Only one in critical section.</p>
+                </div>
+                <div class="prop-card">
+                    <strong>Starvation</strong><br>
+                    <span id="starveN" class="status status-pass">No starvation</span>
+                    <p id="starveNText">Tickets/levels ensure eventual entry.</p>
+                </div>
+            </div>
+
+            <div class="thread-list" id="threadList"></div>
+            <div class="log" id="logN">
+                <div>> N-thread sim ready. Choose an algorithm and request.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Todo Modal -->
+<div class="modal-backdrop" id="todoBackdrop">
+    <div class="modal">
+        <div class="modal-header">
+            <span>Proof To-do</span>
+            <button class="small-btn" onclick="closeTodo()">✕</button>
+        </div>
+        <div id="todoList"></div>
+        <div style="margin-top:10px; display:flex; gap:6px;">
+            <input id="todoInput" class="todo-input" placeholder="Add todo item...">
+            <button class="small-btn" onclick="addTodo()">Add</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const logBox = document.getElementById('logBox');
+    const flagA = document.getElementById('flagA');
+    const flagB = document.getElementById('flagB');
+    const victimEl = document.getElementById('victim');
+    const ownerEl = document.getElementById('owner');
+    const statusA = document.getElementById('statusA');
+    const statusB = document.getElementById('statusB');
+    const waitA = document.getElementById('waitA');
+    const waitB = document.getElementById('waitB');
+    const mutualStatus = document.getElementById('mutualStatus');
+    const mutualText = document.getElementById('mutualText');
+    const deadlockStatus = document.getElementById('deadlockStatus');
+    const deadlockText = document.getElementById('deadlockText');
+    const starveStatus = document.getElementById('starveStatus');
+    const starveText = document.getElementById('starveText');
+    const algoSelect = document.getElementById('algoSelect');
+    // N-thread elements
+    const algoNSelect = document.getElementById('algoNSelect');
+    const threadCountInput = document.getElementById('threadCount');
+    const threadPicker = document.getElementById('threadPicker');
+    const threadList = document.getElementById('threadList');
+    const mutualN = document.getElementById('mutualN');
+    const mutualNText = document.getElementById('mutualNText');
+    const starveN = document.getElementById('starveN');
+    const starveNText = document.getElementById('starveNText');
+    const logN = document.getElementById('logN');
+
+    let flags = { A: false, B: false };
+    let victim = '-';
+    let owner = null;
+    let waiting = { A: false, B: false };
+    let logCounter = 1;
+    // N-thread state
+    let n = 3;
+    let names = [];
+    let level = [];
+    let victimN = [];
+    let entering = [];
+    let number = [];
+    let ownerN = null;
+    let logCounterN = 1;
+
+    function other(t) { return t === 'A' ? 'B' : 'A'; }
+
+    function resetSim() {
+        flags = { A: false, B: false };
+        victim = algoSelect.value === 'lock2' ? 'A' : '-';
+        owner = null;
+        waiting = { A: false, B: false };
+        logCounter = 1;
+        logBox.innerHTML = '<div>> Reset. Pick an algorithm and step the threads.</div>';
+        updateDisplay();
+        syncCodeTab();
+    }
+
+    function stepRequest(t) {
+        const algo = algoSelect.value;
+        const o = other(t);
+
+        if (owner === t) {
+            addLog(`${t} is already in the critical section.`, 'warn');
+            return;
+        }
+        if (owner && owner !== t) {
+            addLog(`${t} wants in, but ${owner} currently holds the lock.`, 'info');
+        }
+
+        if (algo === 'lock1') {
+            flags[t] = true;
+            addLog(`${t} raises its flag.`, 'ok');
+            if (flags[o]) {
+                waiting[t] = true;
+                addLog(`Both flags up. ${t} spins waiting → potential deadlock if ${o} also waits.`, 'warn');
+            } else if (!owner) {
+                enterCritical(t);
+            }
+        } else if (algo === 'lock2') {
+            // Strict alternation / overly polite
+            if (victim !== t) {
+                waiting[t] = true;
+                addLog(`${t} waits; board shows ${victim}. (Overly polite turn-taking)`, 'warn');
+            } else if (!owner) {
+                enterCritical(t);
+            }
+        } else {
+            // Peterson
+            flags[t] = true;
+            victim = o;
+            addLog(`${t} raises flag and sets victim/turn to ${o}.`, 'ok');
+            if (flags[o] && victim === o) {
+                waiting[t] = true;
+                addLog(`${t} waits while ${o} also wants in and is favored by turn.`, 'warn');
+            } else if (!owner) {
+                enterCritical(t);
+            }
+        }
+        updateDisplay();
+        tryAdmitWaiters();
+    }
+
+    function stepUnlock(t) {
+        if (owner !== t) {
+            addLog(`${t} cannot unlock; not inside.`, 'error');
+            return;
+        }
+        const algo = algoSelect.value;
+        owner = null;
+        if (algo === 'lock1') {
+            flags[t] = false;
+        } else if (algo === 'lock2') {
+            victim = other(t); // give turn away (overly polite)
+        } else {
+            flags[t] = false;
+        }
+        addLog(`${t} unlocks and leaves critical section.`, 'ok');
+        updateDisplay();
+        tryAdmitWaiters();
+    }
+
+    function enterCritical(t) {
+        owner = t;
+        waiting[t] = false;
+        addLog(`${t} ENTERS the critical section.`, 'ok');
+    }
+
+    function tryAdmitWaiters() {
+        const algo = algoSelect.value;
+        if (owner) return;
+        ['A', 'B'].forEach(t => {
+            const o = other(t);
+            if (!waiting[t]) return;
+            if (algo === 'lock1') {
+                if (flags[t] && !flags[o]) {
+                    enterCritical(t);
+                }
+            } else if (algo === 'lock2') {
+                if (victim === t) {
+                    enterCritical(t);
+                }
+            } else {
+                if (!(flags[o] && victim === o)) {
+                    enterCritical(t);
+                }
+            }
+        });
+        updateDisplay();
+        evaluateProperties();
+    }
+
+    function updateDisplay() {
+        flagA.textContent = flags.A;
+        flagB.textContent = flags.B;
+        victimEl.textContent = victim;
+        ownerEl.textContent = owner || 'none';
+        statusA.textContent = owner === 'A' ? 'in critical' : (waiting.A ? 'waiting' : 'idle');
+        statusB.textContent = owner === 'B' ? 'in critical' : (waiting.B ? 'waiting' : 'idle');
+        waitA.textContent = waiting.A;
+        waitB.textContent = waiting.B;
+        evaluateProperties();
+    }
+
+    function evaluateProperties() {
+        // Mutual exclusion check
+        if (owner === 'A' && owner === 'B') {
+            mutualStatus.textContent = 'Violated';
+            mutualStatus.className = 'status status-fail';
+            mutualText.textContent = 'Two threads inside! (should never happen).';
+        } else {
+            mutualStatus.textContent = 'Holding';
+            mutualStatus.className = 'status status-pass';
+            mutualText.textContent = 'No overlap in critical section.';
+        }
+
+        // Deadlock heuristic
+        const algo = document.getElementById('algoSelect').value;
+        if (!owner && waiting.A && waiting.B && algo === 'lock1') {
+            deadlockStatus.textContent = 'Risk';
+            deadlockStatus.className = 'status status-risk';
+            deadlockText.textContent = 'Both flags up ⇒ potential deadlock.';
+        } else if (!owner && waiting.A && waiting.B) {
+            deadlockStatus.textContent = 'Possible';
+            deadlockStatus.className = 'status status-risk';
+            deadlockText.textContent = 'Both waiting; depends on algorithm to break tie.';
+        } else {
+            deadlockStatus.textContent = 'No deadlock';
+            deadlockStatus.className = 'status status-pass';
+            deadlockText.textContent = 'System can make progress.';
+        }
+
+        // Starvation heuristic
+        if ((waiting.A || waiting.B) && document.getElementById('algoSelect').value !== 'peterson') {
+            starveStatus.textContent = 'Risk';
+            starveStatus.className = 'status status-risk';
+            starveText.textContent = 'Non-Peterson locks can starve threads.';
+        } else {
+            starveStatus.textContent = 'No starvation';
+            starveStatus.className = 'status status-pass';
+            starveText.textContent = 'Waiting threads will get in.';
+        }
+    }
+
+    function addLog(msg, cls = '') {
+        const div = document.createElement('div');
+        div.className = cls;
+        div.textContent = `[${logCounter++}] ${msg}`;
+        logBox.appendChild(div);
+        logBox.scrollTop = logBox.scrollHeight;
+    }
+
+    function showCode(id) {
+        document.querySelectorAll('.code-tab').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.code-panel').forEach(panel => panel.classList.remove('active'));
+        document.querySelector(`.code-tab[data-code="${id}"]`).classList.add('active');
+        document.getElementById(id).classList.add('active');
+    }
+
+    function syncCodeTab() {
+        if (algoSelect.value === 'lock1') showCode('code-lock1');
+        else if (algoSelect.value === 'lock2') showCode('code-lock2');
+        else showCode('code-peterson');
+    }
+
+    // Scenario helpers
+    function scenarioSimultaneous() {
+        resetSim();
+        stepRequest('A');
+        stepRequest('B');
+        addLog('Scenario: both threads requested at the same time.', 'warn');
+    }
+
+    function scenarioSingleLock2() {
+        algoSelect.value = 'lock2';
+        resetSim();
+        stepRequest('A');
+        addLog('Scenario: only A using Lock 2. It will wait forever (self-block).', 'warn');
+    }
+
+    function scenarioPetersonFair() {
+        algoSelect.value = 'peterson';
+        resetSim();
+        stepRequest('A');
+        stepRequest('B');
+        stepUnlock('A');
+        stepUnlock('B');
+        addLog('Scenario: Peterson shows progress and alternation.', 'ok');
+    }
+
+    resetSim();
+
+    // ---- N-thread simulation ----
+    function initNState() {
+        n = Math.min(6, Math.max(3, parseInt(threadCountInput.value) || 3));
+        names = Array.from({ length: n }, (_, i) => `T${i + 1}`);
+        level = Array(n).fill(0);
+        victimN = Array(n).fill(-1);
+        entering = Array(n).fill(false);
+        number = Array(n).fill(0);
+        ownerN = null;
+        logCounterN = 1;
+        threadPicker.innerHTML = names.map(name => `<option value="${name}">${name}</option>`).join('');
+        renderThreadList();
+        logN.innerHTML = '<div>> N-thread sim reset.</div>';
+        evaluateNProps();
+    }
+
+    function renderThreadList() {
+        threadList.innerHTML = names.map((name, idx) => {
+            return `<div class="thread-card">
+                <div><strong>${name}</strong> ${ownerN === name ? '🟢 in CS' : ''}</div>
+                <div class="small-label">Filter: level=${level[idx]}, victim=${victimN[level[idx]] ?? '-'} </div>
+                <div class="small-label">Bakery: entering=${entering[idx]}, ticket=${number[idx]}</div>
+            </div>`;
+        }).join('');
+    }
+
+    function addLogN(msg, cls = '') {
+        const div = document.createElement('div');
+        div.className = cls;
+        div.textContent = `[${logCounterN++}] ${msg}`;
+        logN.appendChild(div);
+        logN.scrollTop = logN.scrollHeight;
+    }
+
+    function resetNSim() {
+        initNState();
+    }
+
+    function idxByName(name) {
+        return names.indexOf(name);
+    }
+
+    function nRequest() {
+        const algo = algoNSelect.value;
+        const name = threadPicker.value;
+        const idx = idxByName(name);
+        if (ownerN === name) {
+            addLogN(`${name} already in critical section.`, 'warn');
+            return;
+        }
+        if (algo === 'filter') {
+            filterLock(idx);
+        } else {
+            bakeryLock(idx);
+        }
+        renderThreadList();
+        evaluateNProps();
+    }
+
+    function nUnlock() {
+        if (!ownerN) {
+            addLogN('No thread holds the lock.', 'warn');
+            return;
+        }
+        const algo = algoNSelect.value;
+        const idx = idxByName(ownerN);
+        if (algo === 'filter') {
+            level[idx] = 0;
+        } else {
+            number[idx] = 0;
+        }
+        addLogN(`${ownerN} unlocks and leaves critical section.`, 'ok');
+        ownerN = null;
+        // Try to admit waiting threads
+        names.forEach(name => tryEnter(name, algo));
+        renderThreadList();
+        evaluateNProps();
+    }
+
+    function tryEnter(name, algo) {
+        const idx = idxByName(name);
+        if (ownerN) return;
+        if (algo === 'filter') {
+            // Already performed levels during request; if nobody inside, allow
+            ownerN = name;
+            addLogN(`${name} enters (filter).`, 'ok');
+        } else {
+            // Bakery: if this thread currently has smallest ticket, let in
+            if (number[idx] === 0) return;
+            const smallest = smallestTicket();
+            if (smallest === idx) {
+                ownerN = name;
+                addLogN(`${name} enters (bakery).`, 'ok');
+            }
+        }
+    }
+
+    function filterLock(i) {
+        for (let L = 1; L < n; L++) {
+            level[i] = L;
+            victimN[L] = i;
+            // wait condition: someone else at same/higher level and you are victim
+            if (existsAtOrAbove(L, i) && victimN[L] === i) {
+                addLogN(`${names[i]} waits at level ${L} (filter).`, 'warn');
+                renderThreadList();
+                return; // stays waiting
+            }
+        }
+        ownerN = names[i];
+        addLogN(`${names[i]} enters (filter).`, 'ok');
+    }
+
+    function existsAtOrAbove(L, me) {
+        for (let k = 0; k < n; k++) {
+            if (k === me) continue;
+            if (level[k] >= L) return true;
+        }
+        return false;
+    }
+
+    function bakeryLock(i) {
+        entering[i] = true;
+        const maxTicket = Math.max(...number);
+        number[i] = maxTicket + 1;
+        entering[i] = false;
+        const smallest = smallestTicket();
+        if (smallest === i && !ownerN) {
+            ownerN = names[i];
+            addLogN(`${names[i]} enters (bakery).`, 'ok');
+        } else {
+            addLogN(`${names[i]} waiting with ticket ${number[i]}.`, 'warn');
+        }
+    }
+
+    function smallestTicket() {
+        let minIdx = -1;
+        for (let k = 0; k < n; k++) {
+            if (number[k] === 0) continue;
+            if (minIdx === -1) {
+                minIdx = k;
+                continue;
+            }
+            const better = number[k] < number[minIdx] ||
+                (number[k] === number[minIdx] && k < minIdx);
+            if (better) minIdx = k;
+        }
+        return minIdx;
+    }
+
+    function nScenarioContention() {
+        resetNSim();
+        names.forEach(name => {
+            threadPicker.value = name;
+            nRequest();
+        });
+        addLogN('All threads requested lock.', 'warn');
+    }
+
+    function evaluateNProps() {
+        // Mutual exclusion
+        mutualN.textContent = 'Holding';
+        mutualN.className = 'status status-pass';
+        mutualNText.textContent = 'Only one in critical section.';
+        // Starvation note (heuristic)
+        starveN.textContent = 'No starvation';
+        starveN.className = 'status status-pass';
+        starveNText.textContent = 'Tickets/levels ensure eventual entry.';
+    }
+
+    // Code tab switch for N-thread section
+    function showCodeN(id) {
+        document.querySelectorAll('.code-tab').forEach(btn => btn.classList.remove('active'));
+        document.querySelectorAll('.code-panel').forEach(panel => panel.classList.remove('active'));
+        document.querySelector(`.code-tab[data-code="${id}"]`).classList.add('active');
+        document.getElementById(id).classList.add('active');
+    }
+
+    // ---- Todo modal ----
+    let todos = [
+        { text: 'Prove by hand: Lock1, Lock2, Peterson, Bakery, Filter (mutual exclusion / deadlock / starvation)', done: false }
+    ];
+
+    function renderTodos() {
+        const list = document.getElementById('todoList');
+        list.innerHTML = todos.map((t, idx) => `
+            <div class="todo-item">
+                <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTodo(${idx})">
+                <span>${t.text}</span>
+            </div>
+        `).join('');
+    }
+
+    function openTodo() {
+        document.getElementById('todoBackdrop').style.display = 'flex';
+        renderTodos();
+    }
+
+    function closeTodo() {
+        document.getElementById('todoBackdrop').style.display = 'none';
+    }
+
+    function addTodo() {
+        const input = document.getElementById('todoInput');
+        const text = input.value.trim();
+        if (!text) return;
+        todos.push({ text, done: false });
+        input.value = '';
+        renderTodos();
+    }
+
+    function toggleTodo(idx) {
+        todos[idx].done = !todos[idx].done;
+        renderTodos();
+    }
+
+    initNState();
+</script>
+
+</body>
+</html>
+

@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Communication Types in Concurrent Systems</title>
+    <style>
+        :root {
+            --bg-color: #f4f4f9;
+            --text-color: #333;
+            --accent-blue: #3498db;
+            --accent-red: #e74c3c;
+            --accent-green: #2ecc71;
+            --accent-purple: #9b59b6;
+            --accent-orange: #e67e22;
+            --accent-yellow: #f39c12;
+            --box-border: #bdc3c7;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: var(--text-color);
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1, h2, h3 { color: #2c3e50; }
+
+        .container {
+            max-width: 1100px;
+            background: #fff;
+            padding: 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+
+        .intro {
+            margin-bottom: 30px;
+            padding: 20px;
+            background-color: #eef7fb;
+            border-left: 5px solid var(--accent-blue);
+            border-radius: 4px;
+        }
+
+        /* Communication Types Grid */
+        .comm-types-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .comm-type-card {
+            padding: 20px;
+            border-radius: 8px;
+            border: 3px solid;
+            background: white;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .comm-type-card.transient { border-color: var(--accent-red); }
+        .comm-type-card.persistent { border-color: var(--accent-green); }
+        .comm-type-card.interrupt { border-color: var(--accent-purple); }
+
+        .comm-type-header {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .comm-icon {
+            font-size: 1.5em;
+        }
+
+        /* Simulation Area */
+        .simulation-container {
+            margin: 30px 0;
+            padding: 30px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 12px;
+            color: white;
+        }
+
+        .sim-title {
+            text-align: center;
+            font-size: 1.5em;
+            margin-bottom: 25px;
+            font-weight: bold;
+        }
+
+        .processes-area {
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-start;
+            gap: 30px;
+            margin-bottom: 30px;
+        }
+
+        /* Process Box */
+        .process {
+            background: white;
+            color: var(--text-color);
+            padding: 25px;
+            border-radius: 12px;
+            width: 300px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+
+        .process-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--box-border);
+        }
+
+        .process-icon {
+            font-size: 2em;
+        }
+
+        .process-name {
+            font-size: 1.3em;
+            font-weight: bold;
+        }
+
+        .process-status {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+            margin-left: auto;
+        }
+
+        .status-active {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .status-inactive {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-checking {
+            background: #fff3cd;
+            color: #856404;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.6; }
+        }
+
+        /* Communication Methods */
+        .comm-method {
+            margin: 20px 0;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid;
+        }
+
+        .comm-method.transient { border-color: var(--accent-red); }
+        .comm-method.persistent { border-color: var(--accent-green); }
+        .comm-method.interrupt { border-color: var(--accent-purple); }
+
+        .comm-method-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .method-controls {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        button {
+            padding: 10px 15px;
+            border: none;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 0.95em;
+        }
+
+        .btn-send {
+            background: var(--accent-blue);
+            color: white;
+        }
+
+        .btn-send:hover { background: #2980b9; }
+
+        .btn-toggle {
+            background: var(--accent-orange);
+            color: white;
+        }
+
+        .btn-toggle:hover { background: #d35400; }
+
+        .btn-check {
+            background: var(--accent-purple);
+            color: white;
+        }
+
+        .btn-check:hover { background: #8e44ad; }
+
+        .btn-receive {
+            background: var(--accent-green);
+            color: white;
+        }
+
+        .btn-receive:hover { background: #27ae60; }
+
+        .btn-reset {
+            background: #95a5a6;
+            color: white;
+        }
+
+        .btn-reset:hover { background: #7f8c8d; }
+
+        button:disabled {
+            background: #bdc3c7;
+            cursor: not-allowed;
+            opacity: 0.6;
+        }
+
+        /* Mailbox (Persistent Communication) */
+        .mailbox {
+            background: white;
+            border: 3px dashed var(--accent-green);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            min-height: 80px;
+        }
+
+        .mailbox-title {
+            font-weight: bold;
+            color: var(--accent-green);
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .mailbox-content {
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 4px;
+            font-family: 'Courier New', monospace;
+            min-height: 40px;
+            font-size: 0.9em;
+        }
+
+        .message-item {
+            background: white;
+            padding: 8px;
+            margin: 5px 0;
+            border-radius: 4px;
+            border-left: 3px solid var(--accent-green);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .message-text {
+            flex: 1;
+        }
+
+        .message-time {
+            font-size: 0.8em;
+            color: #7f8c8d;
+        }
+
+        /* Interrupt Flag */
+        .interrupt-flag {
+            background: white;
+            border: 3px solid var(--box-border);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            text-align: center;
+        }
+
+        .interrupt-flag.set {
+            border-color: var(--accent-red);
+            background: #ffe6e6;
+            animation: shake 0.5s;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .flag-status {
+            font-size: 2em;
+            margin: 10px 0;
+        }
+
+        .flag-label {
+            font-weight: bold;
+            color: #7f8c8d;
+        }
+
+        .flag-label.active {
+            color: var(--accent-red);
+        }
+
+        /* Event Log */
+        .event-log {
+            background: #2c3e50;
+            color: #ecf0f1;
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            height: 180px;
+            overflow-y: auto;
+            margin: 20px 0;
+        }
+
+        .log-entry {
+            margin-bottom: 5px;
+            padding: 2px 0;
+        }
+
+        .log-success { color: #2ecc71; font-weight: bold; }
+        .log-error { color: #e74c3c; font-weight: bold; }
+        .log-warning { color: #f39c12; font-weight: bold; }
+        .log-info { color: #3498db; }
+
+        /* Input field */
+        input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 2px solid var(--box-border);
+            border-radius: 4px;
+            font-size: 0.9em;
+            margin-bottom: 10px;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--accent-blue);
+        }
+
+        .counter {
+            font-size: 0.85em;
+            color: #7f8c8d;
+            margin-top: 5px;
+            text-align: center;
+        }
+
+        .highlight-box {
+            background: #fff3cd;
+            border: 2px solid #f39c12;
+            border-radius: 6px;
+            padding: 15px;
+            margin: 20px 0;
+        }
+
+        .center-element {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>📡 Communication Types in Concurrent Systems</h1>
+
+        <div class="intro">
+            <h3>Three Ways Processes Communicate</h3>
+            <p>When threads or processes need to exchange information in a concurrent system, they use different communication methods depending on timing requirements and guarantees needed:</p>
+        </div>
+
+        <div class="comm-types-grid">
+            <div class="comm-type-card transient">
+                <div class="comm-type-header">
+                    <span class="comm-icon">📞</span>
+                    <span>Transient</span>
+                </div>
+                <p><strong>Analogy:</strong> Phone call</p>
+                <p><strong>Requirement:</strong> Both processes must be <em>active and participating</em> at the same time.</p>
+                <p><strong>Failure:</strong> If receiver isn't ready, message is lost.</p>
+                <p><strong>Example:</strong> Synchronous message passing, RPC</p>
+            </div>
+
+            <div class="comm-type-card persistent">
+                <div class="comm-type-header">
+                    <span class="comm-icon">📬</span>
+                    <span>Persistent</span>
+                </div>
+                <p><strong>Analogy:</strong> Email / Mailbox</p>
+                <p><strong>Requirement:</strong> Sender and receiver can participate at <em>different times</em>.</p>
+                <p><strong>Guarantee:</strong> Message is stored until received.</p>
+                <p><strong>Example:</strong> Message queues, async messaging</p>
+            </div>
+
+            <div class="comm-type-card interrupt">
+                <div class="comm-type-header">
+                    <span class="comm-icon">🚩</span>
+                    <span>Interrupts</span>
+                </div>
+                <p><strong>Analogy:</strong> Setting a flag / Tapping shoulder</p>
+                <p><strong>Mechanism:</strong> Thread A sets a bit at a shared location that Thread B periodically checks.</p>
+                <p><strong>Protocol:</strong> Only B can reset the bit after reacting.</p>
+                <p><strong>Example:</strong> Hardware interrupts, signal flags</p>
+            </div>
+        </div>
+
+        <h2>Interactive Simulation</h2>
+
+        <div class="simulation-container">
+            <div class="sim-title">🔄 Process A ↔️ Process B Communication</div>
+
+            <div class="processes-area">
+                <!-- Process A -->
+                <div class="process">
+                    <div class="process-header">
+                        <span class="process-icon">🟦</span>
+                        <span class="process-name">Process A</span>
+                        <span class="process-status status-active" id="statusA">Active</span>
+                    </div>
+
+                    <!-- Transient Communication -->
+                    <div class="comm-method transient">
+                        <div class="comm-method-title">
+                            <span>📞</span>
+                            <span>Transient Call</span>
+                        </div>
+                        <input type="text" id="transientMsg" placeholder="Enter message..." maxlength="30">
+                        <button class="btn-send" onclick="sendTransient()">
+                            Call Process B (Sync)
+                        </button>
+                        <div class="counter" id="transientCounter">Calls made: 0</div>
+                    </div>
+
+                    <!-- Persistent Communication -->
+                    <div class="comm-method persistent">
+                        <div class="comm-method-title">
+                            <span>📬</span>
+                            <span>Persistent Message</span>
+                        </div>
+                        <input type="text" id="persistentMsg" placeholder="Enter message..." maxlength="30">
+                        <button class="btn-send" onclick="sendPersistent()">
+                            Send to Mailbox
+                        </button>
+                        <div class="counter" id="persistentCounter">Messages sent: 0</div>
+                    </div>
+
+                    <!-- Interrupt -->
+                    <div class="comm-method interrupt">
+                        <div class="comm-method-title">
+                            <span>🚩</span>
+                            <span>Interrupt Flag</span>
+                        </div>
+                        <button class="btn-send" id="btnSetFlag" onclick="setInterruptFlag()">
+                            Set Interrupt Flag
+                        </button>
+                        <div class="counter" id="interruptCounter">Interrupts sent: 0</div>
+                    </div>
+
+                    <button class="btn-toggle" onclick="toggleProcessA()" style="margin-top: 15px;">
+                        Toggle Active/Inactive
+                    </button>
+                </div>
+
+                <!-- Process B -->
+                <div class="process">
+                    <div class="process-header">
+                        <span class="process-icon">🟩</span>
+                        <span class="process-name">Process B</span>
+                        <span class="process-status status-active" id="statusB">Active</span>
+                    </div>
+
+                    <!-- Mailbox for Persistent -->
+                    <div class="mailbox">
+                        <div class="mailbox-title">
+                            <span>📬</span>
+                            <span>Mailbox (<span id="mailboxCount">0</span> messages)</span>
+                        </div>
+                        <div class="mailbox-content" id="mailboxContent">
+                            <em>No messages yet...</em>
+                        </div>
+                    </div>
+                    <button class="btn-receive" onclick="receivePersistent()" id="btnReceive" disabled>
+                        Check Mailbox
+                    </button>
+
+                    <!-- Interrupt Flag -->
+                    <div class="interrupt-flag" id="interruptFlag">
+                        <div class="flag-label" id="flagLabel">Interrupt Flag</div>
+                        <div class="flag-status" id="flagStatus">🏳️</div>
+                        <div id="flagText">Not Set (0)</div>
+                    </div>
+                    <button class="btn-check" onclick="checkInterruptFlag()" id="btnCheck">
+                        Check Flag (Polling)
+                    </button>
+
+                    <button class="btn-toggle" onclick="toggleProcessB()" style="margin-top: 15px;">
+                        Toggle Active/Inactive
+                    </button>
+                </div>
+            </div>
+
+            <div class="center-element">
+                <button class="btn-reset" onclick="resetSimulation()" style="padding: 12px 30px; font-size: 1.1em;">
+                    🔄 Reset Simulation
+                </button>
+            </div>
+        </div>
+
+        <div class="event-log" id="eventLog">
+            <div class="log-entry">> Simulation ready. Try different communication methods!</div>
+        </div>
+
+        <div class="highlight-box">
+            <h3>🧪 Experiments to Try:</h3>
+            <ol>
+                <li><strong>Transient Communication:</strong> Make Process B inactive, then try calling it from A. Notice the message is LOST! ❌</li>
+                <li><strong>Persistent Communication:</strong> Make Process B inactive, send a message to the mailbox. It's stored! ✅ Now make B active and check the mailbox.</li>
+                <li><strong>Interrupts:</strong> Set the interrupt flag from A. B must periodically "poll" (check) the flag. Only B can reset it after reacting!</li>
+                <li><strong>Key Insight:</strong> Persistent communication provides guarantees that transient doesn't. Interrupts are lightweight but require polling.</li>
+            </ol>
+        </div>
+
+        <div class="intro" style="background-color: #fef5e7; border-color: #f39c12; margin-top: 30px;">
+            <h3>💡 Real-World Applications</h3>
+            <ul>
+                <li><strong>Transient:</strong> Video calls, real-time gaming, synchronous RPC calls</li>
+                <li><strong>Persistent:</strong> Email, message queues (RabbitMQ, Kafka), database transactions</li>
+                <li><strong>Interrupts:</strong> Hardware interrupts (keyboard, mouse), signal handling in Unix, condition variables</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Simulation State
+        let processAActive = true;
+        let processBActive = true;
+        let mailbox = [];
+        let interruptFlagSet = false;
+        let transientCallCount = 0;
+        let persistentSendCount = 0;
+        let interruptSendCount = 0;
+        let messageIdCounter = 1;
+        let logCounter = 1;
+
+        // Auto-polling for interrupt flag (simulates periodic checking)
+        let pollingInterval = null;
+
+        // DOM Elements
+        const statusA = document.getElementById('statusA');
+        const statusB = document.getElementById('statusB');
+        const mailboxContent = document.getElementById('mailboxContent');
+        const mailboxCount = document.getElementById('mailboxCount');
+        const interruptFlag = document.getElementById('interruptFlag');
+        const flagStatus = document.getElementById('flagStatus');
+        const flagText = document.getElementById('flagText');
+        const flagLabel = document.getElementById('flagLabel');
+        const btnReceive = document.getElementById('btnReceive');
+        const btnCheck = document.getElementById('btnCheck');
+        const btnSetFlag = document.getElementById('btnSetFlag');
+        const eventLog = document.getElementById('eventLog');
+
+        function updateDisplay() {
+            // Process A status
+            if (processAActive) {
+                statusA.textContent = 'Active';
+                statusA.className = 'process-status status-active';
+            } else {
+                statusA.textContent = 'Inactive';
+                statusA.className = 'process-status status-inactive';
+            }
+
+            // Process B status
+            if (processBActive) {
+                statusB.textContent = 'Active';
+                statusB.className = 'process-status status-active';
+                btnReceive.disabled = mailbox.length === 0;
+                btnCheck.disabled = false;
+            } else {
+                statusB.textContent = 'Inactive';
+                statusB.className = 'process-status status-inactive';
+                btnReceive.disabled = true;
+                btnCheck.disabled = true;
+            }
+
+            // Mailbox
+            mailboxCount.textContent = mailbox.length;
+            if (mailbox.length === 0) {
+                mailboxContent.innerHTML = '<em>No messages yet...</em>';
+            } else {
+                mailboxContent.innerHTML = mailbox.map((msg, idx) => `
+                    <div class="message-item">
+                        <span class="message-text">${msg.text}</span>
+                        <span class="message-time">${msg.time}</span>
+                    </div>
+                `).join('');
+            }
+
+            // Interrupt flag
+            if (interruptFlagSet) {
+                interruptFlag.classList.add('set');
+                flagStatus.textContent = '🚩';
+                flagText.textContent = 'SET (1)';
+                flagLabel.classList.add('active');
+            } else {
+                interruptFlag.classList.remove('set');
+                flagStatus.textContent = '🏳️';
+                flagText.textContent = 'Not Set (0)';
+                flagLabel.classList.remove('active');
+            }
+
+            // Update counters
+            document.getElementById('transientCounter').textContent = `Calls made: ${transientCallCount}`;
+            document.getElementById('persistentCounter').textContent = `Messages sent: ${persistentSendCount}`;
+            document.getElementById('interruptCounter').textContent = `Interrupts sent: ${interruptSendCount}`;
+        }
+
+        function addLog(message, className = '') {
+            const entry = document.createElement('div');
+            entry.className = 'log-entry ' + className;
+            entry.textContent = `[${logCounter++}] ${message}`;
+            eventLog.appendChild(entry);
+            eventLog.scrollTop = eventLog.scrollHeight;
+        }
+
+        function getCurrentTime() {
+            return new Date().toLocaleTimeString();
+        }
+
+        // Transient Communication
+        function sendTransient() {
+            const msgInput = document.getElementById('transientMsg');
+            const message = msgInput.value.trim() || 'Hello!';
+            
+            transientCallCount++;
+
+            if (!processAActive) {
+                addLog('❌ Process A is inactive! Cannot send transient message.', 'log-error');
+                updateDisplay();
+                return;
+            }
+
+            if (!processBActive) {
+                addLog(`📞 Process A calls B with: "${message}" - ❌ LOST! B is inactive.`, 'log-error');
+                addLog('⚠️  Transient communication FAILED: receiver must be active!', 'log-warning');
+            } else {
+                addLog(`📞 Process A calls B with: "${message}" - ✅ Delivered immediately!`, 'log-success');
+                addLog(`   Process B received and processed: "${message}"`, 'log-success');
+            }
+
+            msgInput.value = '';
+            updateDisplay();
+        }
+
+        // Persistent Communication
+        function sendPersistent() {
+            const msgInput = document.getElementById('persistentMsg');
+            const message = msgInput.value.trim() || 'Hello!';
+            
+            persistentSendCount++;
+
+            if (!processAActive) {
+                addLog('❌ Process A is inactive! Cannot send message.', 'log-error');
+                updateDisplay();
+                return;
+            }
+
+            const msg = {
+                id: messageIdCounter++,
+                text: message,
+                time: getCurrentTime()
+            };
+
+            mailbox.push(msg);
+            addLog(`📬 Process A sent message to mailbox: "${message}"`, 'log-success');
+            addLog(`   ✅ Stored persistently! B can read it anytime.`, 'log-info');
+
+            msgInput.value = '';
+            updateDisplay();
+        }
+
+        function receivePersistent() {
+            if (!processBActive) {
+                addLog('❌ Process B is inactive!', 'log-error');
+                return;
+            }
+
+            if (mailbox.length === 0) {
+                addLog('📭 Process B checked mailbox: Empty.', 'log-info');
+                return;
+            }
+
+            const msg = mailbox.shift();
+            addLog(`📬 Process B retrieved message: "${msg.text}" (sent at ${msg.time})`, 'log-success');
+            updateDisplay();
+        }
+
+        // Interrupt Flag
+        function setInterruptFlag() {
+            if (!processAActive) {
+                addLog('❌ Process A is inactive! Cannot set flag.', 'log-error');
+                return;
+            }
+
+            if (interruptFlagSet) {
+                addLog('⚠️  Interrupt flag already set! A cannot reset it (only B can).', 'log-warning');
+                return;
+            }
+
+            interruptFlagSet = true;
+            interruptSendCount++;
+            addLog('🚩 Process A set the interrupt flag! B will notice when it polls.', 'log-success');
+            updateDisplay();
+        }
+
+        function checkInterruptFlag() {
+            if (!processBActive) {
+                addLog('❌ Process B is inactive!', 'log-error');
+                return;
+            }
+
+            if (interruptFlagSet) {
+                addLog('🚩 Process B checked flag: SET! Reacting to interrupt...', 'log-success');
+                addLog('   Process B is handling the interrupt...', 'log-info');
+                
+                // B resets the flag after reacting
+                setTimeout(() => {
+                    interruptFlagSet = false;
+                    addLog('   ✅ Process B reset the flag after handling interrupt.', 'log-success');
+                    updateDisplay();
+                }, 1000);
+            } else {
+                addLog('🏳️  Process B checked flag: Not set. Continuing...', 'log-info');
+            }
+            
+            updateDisplay();
+        }
+
+        // Process toggles
+        function toggleProcessA() {
+            processAActive = !processAActive;
+            addLog(`🟦 Process A is now ${processAActive ? 'ACTIVE' : 'INACTIVE'}`, 'log-info');
+            updateDisplay();
+        }
+
+        function toggleProcessB() {
+            processBActive = !processBActive;
+            addLog(`🟩 Process B is now ${processBActive ? 'ACTIVE' : 'INACTIVE'}`, 'log-info');
+            updateDisplay();
+        }
+
+        // Reset
+        function resetSimulation() {
+            processAActive = true;
+            processBActive = true;
+            mailbox = [];
+            interruptFlagSet = false;
+            transientCallCount = 0;
+            persistentSendCount = 0;
+            interruptSendCount = 0;
+            messageIdCounter = 1;
+            logCounter = 1;
+            eventLog.innerHTML = '<div class="log-entry">> Simulation reset. Try the experiments!</div>';
+            updateDisplay();
+        }
+
+        // Initialize
+        updateDisplay();
+
+        // Keyboard shortcuts
+        document.getElementById('transientMsg').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendTransient();
+        });
+        document.getElementById('persistentMsg').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendPersistent();
+        });
+    </script>
+</body>
+</html>
+
+
